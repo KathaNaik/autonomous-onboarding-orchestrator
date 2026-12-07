@@ -246,10 +246,6 @@ export default function HomePage() {
             Swift, the Autonomous Onboarding Orchestrator. A portfolio project; demo data is
             synthetic.
           </span>
-          <span className={styles.footerLinks}>
-            <Link href="/demo">Demo</Link>
-            <Link href="/admin/onboarding/login">Operator login</Link>
-          </span>
         </div>
       </footer>
     </div>

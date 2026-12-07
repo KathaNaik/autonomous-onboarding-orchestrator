@@ -341,10 +341,6 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.footerLinks {
-  display: flex;
-  gap: 16px;
-}
 
 /* ---- Responsive -------------------------------------------------------------------------- */
 @media (max-width: 1080px) {
