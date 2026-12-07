@@ -152,6 +152,7 @@ const TIMELINE_LABELS: Record<string, string> = {
   "resource.provisioned": "Resource provisioned",
   "resource.provisioning_failed": "Resource provisioning failed",
   "resource.retry_requested": "Operator retried a failed resource",
+  "operator.servicenow_record_opened": "Operator opened a ServiceNow record",
   "access.approval_rerequest_requested": "Operator asked for a new approval ticket",
   "access.approval_rerequested": "Approval ticket replaced (the old one no longer exists)",
   "access.approval_rerequest_refused": "New approval ticket refused (the old one still exists)",

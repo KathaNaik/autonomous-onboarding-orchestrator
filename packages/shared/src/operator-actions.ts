@@ -28,6 +28,28 @@ export const RequestApprovalAgainResponseSchema = z.object({
 });
 export type RequestApprovalAgainResponse = z.infer<typeof RequestApprovalAgainResponseSchema>;
 
+/**
+ * Opening a ServiceNow record from the workflow page:
+ *   POST /admin/access-requests/:accessRequestId/servicenow-record  { kind }
+ * Records who opened which record (audit `operator.servicenow_record_opened`) and returns the
+ * record's URL; the web server then redirects the operator there.
+ */
+export const SERVICENOW_RECORD_KINDS = ["approval", "fulfillment"] as const;
+export const OpenServiceNowRecordRequestSchema = z
+  .object({ kind: z.enum(SERVICENOW_RECORD_KINDS) })
+  .strict();
+export type OpenServiceNowRecordRequest = z.infer<typeof OpenServiceNowRecordRequestSchema>;
+
+export const OpenServiceNowRecordResponseSchema = z.object({
+  accessRequestId: z.uuid(),
+  workflowId: z.uuid(),
+  kind: z.enum(SERVICENOW_RECORD_KINDS),
+  ticketNumber: z.string().nullable(),
+  /** The record in the configured ServiceNow instance (https, *.service-now.com). */
+  url: z.url(),
+});
+export type OpenServiceNowRecordResponse = z.infer<typeof OpenServiceNowRecordResponseSchema>;
+
 export const OPERATOR_ACTION_ERROR_CODES = [
   "OPERATOR_UNAUTHORIZED",
   "OPERATOR_ID_REQUIRED",
@@ -40,6 +62,12 @@ export const OPERATOR_ACTION_ERROR_CODES = [
   "NOT_IN_ACTIVE_PLAN",
   /** The workflow is completed or failed. */
   "WORKFLOW_NOT_ACTIVE",
+  /** Open in ServiceNow: no current ServiceNow record of that kind for this resource. */
+  "NO_SERVICENOW_RECORD",
+  /** Open in ServiceNow: the API has no ServiceNow instance configured. */
+  "SERVICENOW_LINKS_UNAVAILABLE",
+  /** Open in ServiceNow: the body isn't `{ "kind": "approval" | "fulfillment" }`. */
+  "INVALID_PAYLOAD",
   "INTERNAL_ERROR",
 ] as const;
 export type OperatorActionErrorCode = (typeof OPERATOR_ACTION_ERROR_CODES)[number];

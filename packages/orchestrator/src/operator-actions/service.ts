@@ -12,11 +12,12 @@ import {
   ApprovalRerequestRequestedPayloadSchema,
   OUTBOX_EVENT_TYPES,
   type OperatorActionErrorCode,
+  type OpenServiceNowRecordRequest,
   type RequestApprovalAgainResponse,
   type RetryResourceResponse,
 } from "@aoo/shared";
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, like, or, sql } from "drizzle-orm";
 import { formatSanitizedError, sanitizeExternalError } from "../external-operations/sanitize.js";
 import { generationSuffix } from "../external-operations/keys.js";
 import type {
@@ -25,6 +26,7 @@ import type {
 } from "../external-operations/service.js";
 import { OPERATOR_ID_PATTERN } from "../provisioning/github-identity.js";
 import { OKTA_ENSURE_USER } from "../provisioning/okta-handlers.js";
+import { SERVICENOW_CREATE_FULFILLMENT_REQUEST } from "../provisioning/servicenow-fulfillment.js";
 import { enqueueProvisioningWake } from "../provisioning/wake.js";
 import { isTerminal } from "../state-machine.js";
 import { outboxTraceColumns } from "../telemetry.js";
@@ -68,7 +70,27 @@ export interface ApprovalRerequestResult {
   newOperationId?: string;
 }
 
+/** The ServiceNow record an operator asked to open, after the open was audited. */
+export interface ServiceNowRecordRef {
+  accessRequestId: string;
+  workflowId: string;
+  resourceId: string;
+  kind: OpenServiceNowRecordRequest["kind"];
+  ticketNumber: string | null;
+  sysId: string;
+}
+
 export interface OperatorActionService {
+  /**
+   * Finds the current ServiceNow record of one resource (its approval ticket, or its latest
+   * fulfillment request) and records who opened it (audit `operator.servicenow_record_opened`).
+   * Read-only towards ServiceNow and the resource.
+   */
+  openServiceNowRecord(input: {
+    accessRequestId: string;
+    kind: OpenServiceNowRecordRequest["kind"];
+    operatorId: string;
+  }): Promise<ServiceNowRecordRef>;
   /** PROVISIONING_FAILED → READY_FOR_PROVISIONING with a new retry generation, audit and wake. */
   retryFailedResource(input: {
     accessRequestId: string;
@@ -217,6 +239,77 @@ export function createOperatorActionService(
           retryGeneration: reset.retryGeneration,
         };
       });
+    },
+
+    async openServiceNowRecord({ accessRequestId, kind, operatorId }) {
+      checkOperator(operatorId);
+      const [request] = await db
+        .select()
+        .from(accessRequests)
+        .where(eq(accessRequests.id, accessRequestId));
+      if (!request) {
+        throw new OperatorActionError("ACCESS_REQUEST_NOT_FOUND", "access request not found");
+      }
+      let record: { sysId: string | null; ticketNumber: string | null } | undefined;
+      if (kind === "approval") {
+        // The approval of the request's current ticket operation (a re-request points it at
+        // the replacement, so a superseded ticket is never opened).
+        if (request.externalOperationId) {
+          [record] = await db
+            .select({ sysId: approvals.externalId, ticketNumber: approvals.externalReference })
+            .from(approvals)
+            .where(eq(approvals.externalOperationId, request.externalOperationId))
+            .orderBy(desc(approvals.createdAt))
+            .limit(1);
+        }
+      } else {
+        // The latest fulfillment request of this resource (a retry opens a new one).
+        [record] = await db
+          .select({
+            sysId: externalOperations.externalId,
+            ticketNumber: externalOperations.externalReference,
+          })
+          .from(externalOperations)
+          .where(
+            and(
+              eq(externalOperations.operationType, SERVICENOW_CREATE_FULFILLMENT_REQUEST),
+              isNotNull(externalOperations.externalId),
+              or(
+                request.provisioningOperationId
+                  ? eq(externalOperations.id, request.provisioningOperationId)
+                  : sql`false`,
+                like(externalOperations.idempotencyKey, `%:request=${request.id}:%`),
+              ),
+            ),
+          )
+          .orderBy(desc(externalOperations.createdAt))
+          .limit(1);
+      }
+      if (!record?.sysId) {
+        throw new OperatorActionError(
+          "NO_SERVICENOW_RECORD",
+          `this resource has no ServiceNow ${kind} record yet`,
+        );
+      }
+      await db.insert(auditEvents).values({
+        workflowId: request.workflowId,
+        eventType: "operator.servicenow_record_opened",
+        actor: `hr:${operatorId}`,
+        payload: {
+          accessRequestId: request.id,
+          resourceId: request.resourceId,
+          requestKind: kind,
+          ticketNumber: record.ticketNumber,
+        },
+      });
+      return {
+        accessRequestId: request.id,
+        workflowId: request.workflowId,
+        resourceId: request.resourceId,
+        kind,
+        ticketNumber: record.ticketNumber,
+        sysId: record.sysId,
+      };
     },
 
     async requestApprovalAgain({ accessRequestId, operatorId }) {

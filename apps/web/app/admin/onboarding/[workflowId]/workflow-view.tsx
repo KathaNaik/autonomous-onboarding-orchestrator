@@ -427,6 +427,44 @@ function Tools({ view, rows }: { view: View; rows: ToolRow[] }) {
   );
 }
 
+/**
+ * "Open in ServiceNow": goes through Swift, which records who opened the record (Audit &
+ * technical), then forwards to the record. A plain link: no client code, no prefetch.
+ */
+function ServiceNowLink({
+  view,
+  accessRequestId,
+  kind,
+  ticket,
+}: {
+  view: View;
+  accessRequestId: string;
+  kind: "approval" | "fulfillment";
+  ticket: string | null;
+}) {
+  const href = `/admin/onboarding/${encodeURIComponent(view.workflow.workflowId)}/resources/${encodeURIComponent(accessRequestId)}/servicenow?kind=${kind}`;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={s.small}>
+      Open {ticket ?? "the record"} in ServiceNow ↗
+    </a>
+  );
+}
+
+/** Which ServiceNow record a tool row can open, if any (never a superseded ticket). */
+function serviceNowRecordOf(row: ToolRow, view: View) {
+  const r = row.resource;
+  if (r.provider !== "SERVICENOW") return null;
+  if (r.status === "AWAITING_APPROVAL" || r.status === "REJECTED") {
+    const a = currentApproval(view, r.resourceId);
+    return a?.sysId && a.status !== "SUPERSEDED"
+      ? { kind: "approval" as const, ticket: a.ticketNumber }
+      : null;
+  }
+  if (r.status === "DENIED") return null;
+  const f = [...view.fulfillments].reverse().find((x) => x.accessRequestId === r.accessRequestId);
+  return f?.sysId ? { kind: "fulfillment" as const, ticket: f.ticketNumber } : null;
+}
+
 function ToolDetail({ row, view }: { row: ToolRow; view: View }) {
   const id = row.resource.resourceId;
   const reason = view.roleAccessRun?.recommendations.find((x) => x.resourceId === id)?.reason;
@@ -443,12 +481,21 @@ function ToolDetail({ row, view }: { row: ToolRow; view: View }) {
   if (approval?.decidedAt)
     why.push(`${humanize(approval.status)} in ServiceNow ${formatTime(approval.decidedAt)}.`);
   const took = toolDuration(row.resource, view);
+  const record = serviceNowRecordOf(row, view);
   return (
     <div className={s.stack}>
       {took && row.resource.status === "PROVISIONED" ? (
         <span title={row.note ?? undefined}>Ready {took} after the onboarding started</span>
       ) : (
         row.note && <span>{row.note}</span>
+      )}
+      {record && (
+        <ServiceNowLink
+          view={view}
+          accessRequestId={row.resource.accessRequestId}
+          kind={record.kind}
+          ticket={record.ticket}
+        />
       )}
       {why.length > 0 && (
         <details className={s.why}>
@@ -1020,6 +1067,14 @@ function Approvals({ view }: { view: View }) {
                       {a.ticketNumber ?? "Ticket pending"}
                       {a.decidedAt ? ` · decided ${formatTime(a.decidedAt)}` : ""}
                     </span>
+                    {a.sysId && a.accessRequestId && a.status !== "SUPERSEDED" && (
+                      <ServiceNowLink
+                        view={view}
+                        accessRequestId={a.accessRequestId}
+                        kind="approval"
+                        ticket={a.ticketNumber}
+                      />
+                    )}
                   </div>
                   <StatusBadge tone={toneOf(a.status)} label={humanize(a.status)} code={a.status} />
                 </li>
@@ -1066,6 +1121,14 @@ function Fulfillments({ view }: { view: View }) {
                     <span className={s.primaryText}>
                       {nameOf(f.resourceId, names.get(f.resourceId))}
                     </span>
+                    {f.sysId && (
+                      <ServiceNowLink
+                        view={view}
+                        accessRequestId={f.accessRequestId}
+                        kind="fulfillment"
+                        ticket={f.ticketNumber}
+                      />
+                    )}
                     <span className={cx(s.muted, s.small)}>
                       {f.ticketNumber ?? "Ticket not created yet"}
                       {f.verifiedFulfilledAt

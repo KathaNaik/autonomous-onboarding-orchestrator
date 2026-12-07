@@ -562,6 +562,10 @@ export function timelineSummary(
       return `Retry requested for ${name}`;
     case "onboarding_plan.generated":
       return "First-month plan written";
+    case "operator.servicenow_record_opened": {
+      const ticket = typeof e.details.ticketNumber === "string" ? e.details.ticketNumber : null;
+      return `Opened ${ticket ?? `the ${name} record`} in ServiceNow`;
+    }
     case "onboarding_plan.generation_failed":
       return "The first-month plan couldn't be written";
   }
@@ -871,6 +875,14 @@ export const MANUAL_RESULT_MESSAGES: Record<string, { tone: Tone; text: string }
   },
   WORKFLOW_NOT_ACTIVE: { tone: "gray", text: "This onboarding has already finished." },
   INTERNAL_ERROR: { tone: "red", text: "Couldn't save. Try again." },
+  NO_SERVICENOW_RECORD: {
+    tone: "gray",
+    text: "There's no ServiceNow record for this tool yet. Swift opens one shortly.",
+  },
+  SERVICENOW_LINKS_UNAVAILABLE: {
+    tone: "gray",
+    text: "Links to ServiceNow aren't available: no ServiceNow instance is configured.",
+  },
 };
 
 // ---- (M14) Start date and timing -----------------------------------------------------------

@@ -52,7 +52,10 @@ export interface AppDependencies {
   /** (M7C) Operator confirmation of authorized provider=MANUAL resources. */
   manualProvisioning: ManualProvisioningService;
   /** (M13) Retry a failed resource; ask for a new approval ticket (recorded; the worker acts). */
-  operatorActions: Pick<OperatorActionService, "retryFailedResource" | "requestApprovalAgain">;
+  operatorActions: Pick<
+    OperatorActionService,
+    "retryFailedResource" | "requestApprovalAgain" | "openServiceNowRecord"
+  >;
   /** (M7D) Records fulfillment notifications only; the worker reads ServiceNow and decides. */
   fulfillmentCallbacks: ServiceNowFulfillmentCallbackService;
   /** (M9) Read-only operator read models (dashboard). */
@@ -177,6 +180,9 @@ export async function buildApp(
       adminToken: config.ONBOARDING_ADMIN_TOKEN,
       actions: deps.operatorActions,
       sessions,
+      ...(callbacks && {
+        servicenow: { instance: callbacks.instance, table: callbacks.table },
+      }),
     });
     await app.register(adminOnboardingReadRoutes, {
       adminToken: config.ONBOARDING_ADMIN_TOKEN,

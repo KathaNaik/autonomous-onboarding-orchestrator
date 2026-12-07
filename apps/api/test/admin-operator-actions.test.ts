@@ -11,14 +11,30 @@ const APPROVAL = "1a1d8a2b-0c3e-4f5a-8b6c-9d0e1f2a3b4c";
 const operator = { authorization: `Bearer ${ADMIN_TOKEN}`, "x-operator-id": "hr.alice" };
 const retryFailedResource = vi.fn<OperatorActionService["retryFailedResource"]>();
 const requestApprovalAgain = vi.fn<OperatorActionService["requestApprovalAgain"]>();
+const openServiceNowRecord = vi.fn<OperatorActionService["openServiceNowRecord"]>();
 let app: FastifyInstance;
+let noServiceNow: FastifyInstance;
+const SYS_ID = "c1386f7ec36bcf10317dfb2ed40131e7";
 
 beforeAll(async () => {
-  app = await buildApp(testConfig({ ONBOARDING_ADMIN_TOKEN: ADMIN_TOKEN }), {
-    operatorActions: { retryFailedResource, requestApprovalAgain },
+  const operatorActions = { retryFailedResource, requestApprovalAgain, openServiceNowRecord };
+  app = await buildApp(
+    testConfig({
+      ONBOARDING_ADMIN_TOKEN: ADMIN_TOKEN,
+      SERVICENOW_CALLBACK_SECRET: "test-servicenow-callback-secret-0123456789",
+      SERVICENOW_CALLBACK_INSTANCE: "dev206340",
+      SERVICENOW_CALLBACK_TABLE: "x_2230066_autono_0_onboarding_access_request",
+    }),
+    { operatorActions },
+  );
+  noServiceNow = await buildApp(testConfig({ ONBOARDING_ADMIN_TOKEN: ADMIN_TOKEN }), {
+    operatorActions,
   });
 });
-afterAll(() => app.close());
+afterAll(async () => {
+  await app.close();
+  await noServiceNow.close();
+});
 beforeEach(() => {
   retryFailedResource.mockReset().mockResolvedValue({
     accessRequestId: ID,
@@ -26,6 +42,14 @@ beforeEach(() => {
     resourceId: "slack-engineering",
     status: "READY_FOR_PROVISIONING",
     retryGeneration: 1,
+  });
+  openServiceNowRecord.mockReset().mockResolvedValue({
+    accessRequestId: ID,
+    workflowId: WF,
+    resourceId: "aws-prod",
+    kind: "approval",
+    ticketNumber: "OAR0001002",
+    sysId: SYS_ID,
   });
   requestApprovalAgain.mockReset().mockResolvedValue({
     accessRequestId: ID,
@@ -95,5 +119,64 @@ describe("M13 operator actions", () => {
     const res = await post("request-approval");
     expect(res.statusCode).toBe(500);
     expect(res.body).not.toMatch(/hunter2|exploded/);
+  });
+});
+
+describe("Open in ServiceNow", () => {
+  const open = (body: unknown, target = app, headers: Record<string, string> = operator) =>
+    target.inject({
+      method: "POST",
+      url: `/admin/access-requests/${ID}/servicenow-record`,
+      headers: { ...headers, "content-type": "application/json" },
+      payload: JSON.stringify(body),
+    });
+
+  it("records who opened it and returns the record's URL on the configured instance", async () => {
+    const res = await open({ kind: "approval" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      accessRequestId: ID,
+      workflowId: WF,
+      kind: "approval",
+      ticketNumber: "OAR0001002",
+      url: `https://dev206340.service-now.com/nav_to.do?uri=${encodeURIComponent(
+        `x_2230066_autono_0_onboarding_access_request.do?sys_id=${SYS_ID}`,
+      )}`,
+    });
+    expect(openServiceNowRecord).toHaveBeenCalledWith({
+      accessRequestId: ID,
+      kind: "approval",
+      operatorId: "hr.alice",
+    });
+  });
+
+  it("refuses unauthenticated calls, bad bodies and an unconfigured instance without a record", async () => {
+    const unauth = await open({ kind: "approval" }, app, { "x-operator-id": "hr.alice" });
+    expect([unauth.statusCode, unauth.json().error]).toEqual([401, "OPERATOR_UNAUTHORIZED"]);
+    for (const body of [{}, { kind: "ticket" }, { kind: "approval", extra: 1 }]) {
+      const res = await open(body);
+      expect([res.statusCode, res.json().error]).toEqual([400, "INVALID_PAYLOAD"]);
+    }
+    const none = await open({ kind: "approval" }, noServiceNow);
+    expect([none.statusCode, none.json().error]).toEqual([404, "SERVICENOW_LINKS_UNAVAILABLE"]);
+    expect(openServiceNowRecord).not.toHaveBeenCalled();
+  });
+
+  it("maps a missing record to 404 and never builds a URL from a malformed id", async () => {
+    openServiceNowRecord.mockRejectedValueOnce(
+      new OperatorActionError("NO_SERVICENOW_RECORD", "no record"),
+    );
+    const missing = await open({ kind: "fulfillment" });
+    expect([missing.statusCode, missing.json().error]).toEqual([404, "NO_SERVICENOW_RECORD"]);
+    openServiceNowRecord.mockResolvedValueOnce({
+      accessRequestId: ID,
+      workflowId: WF,
+      resourceId: "aws-prod",
+      kind: "approval",
+      ticketNumber: null,
+      sysId: "../../evil",
+    });
+    const bad = await open({ kind: "approval" });
+    expect([bad.statusCode, bad.json().error]).toEqual([404, "NO_SERVICENOW_RECORD"]);
   });
 });

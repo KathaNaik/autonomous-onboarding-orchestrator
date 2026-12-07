@@ -433,3 +433,86 @@ describe("request approval again", () => {
     expect((await approvalsOf(a.workflowId))[0]).toMatchObject({ status: "PENDING" });
   });
 });
+
+describe("open a ServiceNow record (audited)", () => {
+  it("returns the current approval ticket and records who opened it", async () => {
+    const { a, approval } = await pendingApproval();
+    const ref = await a.actions.openServiceNowRecord({
+      accessRequestId: a.ids[CURSOR]!,
+      kind: "approval",
+      operatorId: OPERATOR,
+    });
+    expect(ref).toMatchObject({
+      workflowId: a.workflowId,
+      resourceId: CURSOR,
+      kind: "approval",
+      sysId: approval.externalId,
+      ticketNumber: approval.externalReference,
+    });
+    const audits = await auditsOf(a.workflowId, "operator.servicenow_record_opened");
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      actor: `hr:${OPERATOR}`,
+      payload: {
+        accessRequestId: a.ids[CURSOR],
+        resourceId: CURSOR,
+        requestKind: "approval",
+        ticketNumber: approval.externalReference,
+      },
+    });
+    // Opening is read-only for the resource and its approval.
+    expect(await rowFor(a.ids[CURSOR]!)).toMatchObject({ status: "AWAITING_APPROVAL" });
+    expect((await approvalsOf(a.workflowId)).map((x) => x.status)).toEqual(["PENDING"]);
+  });
+
+  it("opens the replacement, never a superseded ticket", async () => {
+    const { sn, a, approval } = await pendingApproval();
+    sn.records.splice(0);
+    await a.actions.requestApprovalAgain({ accessRequestId: a.ids[CURSOR]!, operatorId: OPERATOR });
+    await drain({
+      workflows,
+      operatorActions: a.actions,
+      externalOperations: { service: a.snOps, ownerId: "m13", leaseMs: 30_000 },
+    });
+    const ref = await a.actions.openServiceNowRecord({
+      accessRequestId: a.ids[CURSOR]!,
+      kind: "approval",
+      operatorId: OPERATOR,
+    });
+    expect(ref.sysId).toBe(sn.records[0]!.sysId);
+    expect(ref.sysId).not.toBe(approval.externalId);
+  });
+
+  it("opens the latest fulfillment request after a retry", async () => {
+    const { sn, a, first } = await failedFulfillment();
+    await a.actions.retryFailedResource({ accessRequestId: a.ids[DEV]!, operatorId: OPERATOR });
+    await a.coordinator.coordinateProvisioning({ workflowId: a.workflowId });
+    const latest = sn.records.filter((r) => r.requestKind === "fulfillment").at(-1)!;
+    expect(latest.sysId).not.toBe(first.sysId);
+    const ref = await a.actions.openServiceNowRecord({
+      accessRequestId: a.ids[DEV]!,
+      kind: "fulfillment",
+      operatorId: OPERATOR,
+    });
+    expect(ref).toMatchObject({ kind: "fulfillment", sysId: latest.sysId });
+  });
+
+  it("refuses when there's no record of that kind, writing nothing", async () => {
+    const { a } = await pendingApproval();
+    await expect(
+      a.actions.openServiceNowRecord({
+        accessRequestId: a.ids[CURSOR]!,
+        kind: "fulfillment",
+        operatorId: OPERATOR,
+      }),
+    ).rejects.toMatchObject({ code: "NO_SERVICENOW_RECORD" });
+    await expect(
+      a.actions.openServiceNowRecord({
+        accessRequestId: "00000000-0000-4000-8000-000000000000",
+        kind: "approval",
+        operatorId: OPERATOR,
+      }),
+    ).rejects.toMatchObject({ code: "ACCESS_REQUEST_NOT_FOUND" });
+    expect(await auditsOf(a.workflowId, "operator.servicenow_record_opened")).toHaveLength(0);
+  });
+});
