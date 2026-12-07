@@ -12,7 +12,7 @@ export default function DemoIndexPage() {
     <main className={c.stackMd} style={{ gap: 24 }}>
       <PageHeader
         title="Three onboardings, as HR sees them"
-        description="Made-up people at different points of an onboarding. Each page shows what the operator sees: who's waiting on what, every tool's status, and why it was allowed."
+        description="Made-up people at different points of an onboarding. Each page shows what the operator sees: who's waiting on what and where every tool stands."
       />
       <ul className={styles.scenarios}>
         {DEMO_SCENARIOS.map((s) => (

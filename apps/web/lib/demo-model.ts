@@ -29,17 +29,6 @@ function readyNote(r: DemoResource): string {
     : "Set up by IT through ServiceNow.";
 }
 
-/** The "Why" lines for a tool: what the AI did and what the access rules decided. */
-export function demoWhy(r: DemoResource): string[] {
-  const rule =
-    r.decision === "ALLOW"
-      ? "Access rules: allowed."
-      : r.decision === "DENY"
-        ? "Access rules: refused."
-        : "Access rules: needs an approver.";
-  return ["Suggested by the AI for this role.", `${rule} ${r.reason}`];
-}
-
 export function demoToolRow(r: DemoResource, all: readonly DemoResource[]): DemoToolRow {
   const row = (tone: Tone, status: string, owner: Owner | null, note: string, rank: number) => ({
     resource: r,

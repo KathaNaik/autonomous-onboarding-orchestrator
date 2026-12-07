@@ -121,7 +121,6 @@ describe("(M10) public synthetic demo", () => {
       "Tools and access",
       "Approved in ServiceNow, then set up by IT.",
       "Membership active in GitHub.",
-      "Access rules: needs an approver.",
       "First-month plan",
       "Signed offer received for a cleared candidate",
     ])
@@ -135,13 +134,16 @@ describe("(M10) public synthetic demo", () => {
       "read back",
       "COMPLETED",
       "Policy engine",
+      // No per-row "Why" disclosure: the status note says what happened.
+      "Suggested by the AI for this role.",
+      "Access rules: needs an approver.",
     ])
       expect(done, t).not.toContain(t);
     const approval = text(renderToStaticMarkup(await page("awaiting-approval")));
     expect(approval).toContain("Approver in ServiceNow: Cursor license");
     expect(approval).not.toContain("aws-dev"); // no raw ids for tools outside the scenario
     expect(approval).toContain("Not granted");
-    expect(approval).toContain("Access rules: refused.");
+    expect(approval).not.toContain("Access rules: refused.");
     const meta = await demoModule.generateMetadata({
       params: Promise.resolve({ slug: "completed" }),
     });

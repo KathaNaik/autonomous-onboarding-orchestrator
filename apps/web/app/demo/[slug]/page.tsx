@@ -16,13 +16,7 @@ import {
 } from "@/components/console/ui";
 import { PHASE_LABELS, formatTime, stateLabel, toneOf } from "@/lib/console-model";
 import { DEMO_SCENARIOS, demoScenario } from "@/lib/demo-data";
-import {
-  demoActor,
-  demoLifecycle,
-  demoStatusSentence,
-  demoToolRows,
-  demoWhy,
-} from "@/lib/demo-model";
+import { demoActor, demoLifecycle, demoStatusSentence, demoToolRows } from "@/lib/demo-model";
 
 /** Only the fixed scenarios exist; any other path segment is a 404 (never a lookup). */
 export const dynamicParams = false;
@@ -101,7 +95,7 @@ export default async function DemoScenarioPage({ params }: { params: Promise<{ s
       <Section
         id="tools"
         title="Tools and access"
-        description="Open “Why” on any row to see what the AI suggested and what the access rules decided."
+        description="Each tool, its status and who acts next."
       >
         <Card>
           <DataTable
@@ -120,19 +114,7 @@ export default async function DemoScenarioPage({ params }: { params: Promise<{ s
                 owner: r.owner ? (
                   <span className={cx(s.owner, r.owner.you && s.ownerYou)}>{r.owner.label}</span>
                 ) : null,
-                detail: (
-                  <div className={s.stack}>
-                    <span>{r.note}</span>
-                    <details className={s.why}>
-                      <summary>Why</summary>
-                      <div className={s.whyBody}>
-                        {demoWhy(r.resource).map((line) => (
-                          <span key={line}>{line}</span>
-                        ))}
-                      </div>
-                    </details>
-                  </div>
-                ),
+                detail: <span>{r.note}</span>,
               },
             }))}
           />

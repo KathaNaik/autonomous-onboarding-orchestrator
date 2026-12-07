@@ -477,19 +477,7 @@ function serviceNowRecordOf(row: ToolRow, view: View) {
 
 function ToolDetail({ row, view }: { row: ToolRow; view: View }) {
   const id = row.resource.resourceId;
-  const reason = view.roleAccessRun?.recommendations.find((x) => x.resourceId === id)?.reason;
-  const decision = view.policyDecisions.find((d) => d.resourceId === id);
   const approval = currentApproval(view, id);
-  const why: string[] = [];
-  if (reason) why.push(`Suggested by AI: ${reason}`);
-  if (decision)
-    why.push(
-      decision.decision === "REQUIRES_APPROVAL"
-        ? `Policy: needs approval. ${decision.explanation}`
-        : `Policy: ${(DECISION_LABELS[decision.decision] ?? humanize(decision.decision)).toLowerCase()}. ${decision.explanation}`,
-    );
-  if (approval?.decidedAt)
-    why.push(`${humanize(approval.status)} in ServiceNow ${formatTime(approval.decidedAt)}.`);
   const took = toolDuration(row.resource, view);
   const record = serviceNowRecordOf(row, view);
   return (
@@ -506,16 +494,6 @@ function ToolDetail({ row, view }: { row: ToolRow; view: View }) {
           kind={record.kind}
           ticket={record.ticket}
         />
-      )}
-      {why.length > 0 && (
-        <details className={s.why}>
-          <summary>Why</summary>
-          <div className={s.whyBody}>
-            {why.map((w) => (
-              <span key={w}>{w}</span>
-            ))}
-          </div>
-        </details>
       )}
       {row.resource.status === "AWAITING_APPROVAL" && approval && (
         <details className={s.why}>
