@@ -450,17 +450,27 @@ function ServiceNowLink({
   );
 }
 
-/** Which ServiceNow record a tool row can open, if any (never a superseded ticket). */
+/** Fulfillment requests still waiting on IT (these always live on the current instance). */
+const OPEN_FULFILLMENT = new Set([
+  "SERVICENOW_FULFILLMENT_PENDING",
+  "SERVICENOW_FULFILLMENT_IN_PROGRESS",
+]);
+
+/**
+ * Which ServiceNow record a tool row can open, if any. Only records still waiting on a person
+ * are linked: those are always on the current instance. A finished or failed ticket may be on an
+ * instance that no longer exists (Swift doesn't record which), and a superseded one is replaced.
+ */
 function serviceNowRecordOf(row: ToolRow, view: View) {
   const r = row.resource;
   if (r.provider !== "SERVICENOW") return null;
-  if (r.status === "AWAITING_APPROVAL" || r.status === "REJECTED") {
+  if (r.status === "AWAITING_APPROVAL") {
     const a = currentApproval(view, r.resourceId);
-    return a?.sysId && a.status !== "SUPERSEDED"
+    return a?.sysId && a.status === "PENDING"
       ? { kind: "approval" as const, ticket: a.ticketNumber }
       : null;
   }
-  if (r.status === "DENIED") return null;
+  if (r.status !== "PROVISIONING" || !OPEN_FULFILLMENT.has(r.blocker ?? "")) return null;
   const f = [...view.fulfillments].reverse().find((x) => x.accessRequestId === r.accessRequestId);
   return f?.sysId ? { kind: "fulfillment" as const, ticket: f.ticketNumber } : null;
 }
@@ -1067,7 +1077,7 @@ function Approvals({ view }: { view: View }) {
                       {a.ticketNumber ?? "Ticket pending"}
                       {a.decidedAt ? ` · decided ${formatTime(a.decidedAt)}` : ""}
                     </span>
-                    {a.sysId && a.accessRequestId && a.status !== "SUPERSEDED" && (
+                    {a.sysId && a.accessRequestId && a.status === "PENDING" && (
                       <ServiceNowLink
                         view={view}
                         accessRequestId={a.accessRequestId}
@@ -1121,14 +1131,18 @@ function Fulfillments({ view }: { view: View }) {
                     <span className={s.primaryText}>
                       {nameOf(f.resourceId, names.get(f.resourceId))}
                     </span>
-                    {f.sysId && (
-                      <ServiceNowLink
-                        view={view}
-                        accessRequestId={f.accessRequestId}
-                        kind="fulfillment"
-                        ticket={f.ticketNumber}
-                      />
-                    )}
+                    {f.sysId &&
+                      OPEN_FULFILLMENT.has(
+                        view.resources.find((r) => r.accessRequestId === f.accessRequestId)
+                          ?.blocker ?? "",
+                      ) && (
+                        <ServiceNowLink
+                          view={view}
+                          accessRequestId={f.accessRequestId}
+                          kind="fulfillment"
+                          ticket={f.ticketNumber}
+                        />
+                      )}
                     <span className={cx(s.muted, s.small)}>
                       {f.ticketNumber ?? "Ticket not created yet"}
                       {f.verifiedFulfilledAt

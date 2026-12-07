@@ -53,11 +53,51 @@ describe("Open in ServiceNow", () => {
     expect(html).not.toContain("service-now.com");
   });
 
-  it("never links a superseded ticket", () => {
-    const html = renderToStaticMarkup(
-      <WorkflowView view={awaiting("SUPERSEDED") as never} tab="technical" />,
-    );
-    expect(html).not.toContain("/servicenow?kind=");
+  it("never links a superseded or decided ticket (it may be on a replaced instance)", () => {
+    for (const status of ["SUPERSEDED", "APPROVED", "REJECTED"]) {
+      for (const tab of ["overview", "technical"] as const) {
+        const html = renderToStaticMarkup(
+          <WorkflowView view={awaiting(status) as never} tab={tab} />,
+        );
+        expect(html, `${status} ${tab}`).not.toContain("/servicenow?kind=");
+      }
+    }
+  });
+
+  it("never links a finished fulfillment (only ones still waiting on IT)", () => {
+    const v = awaiting("PENDING");
+    const done = {
+      ...v,
+      resources: [
+        {
+          ...v.resources[0]!,
+          status: "PROVISIONED",
+          settled: true,
+          blocker: null,
+          blockerClass: null,
+        },
+      ],
+      approvals: [],
+      fulfillments: [
+        {
+          resourceId: "aws-prod",
+          accessRequestId: REQ,
+          externalOperationId: null,
+          operationStatus: "SUCCEEDED",
+          requestKind: "fulfillment",
+          ticketNumber: "OAR0001008",
+          sysId: SYS,
+          fulfillmentState: "fulfilled",
+          requestedAt: "2026-09-30T00:00:04.000Z",
+          localStatus: "PROVISIONED",
+          verifiedFulfilledAt: "2026-09-30T00:00:05.000Z",
+        },
+      ],
+    };
+    for (const tab of ["overview", "technical"] as const) {
+      const html = renderToStaticMarkup(<WorkflowView view={done as never} tab={tab} />);
+      expect(html, tab).not.toContain("/servicenow?kind=");
+    }
   });
 
   it("follows only https links to a ServiceNow instance", async () => {
