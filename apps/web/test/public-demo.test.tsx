@@ -38,11 +38,11 @@ describe("(M10) public synthetic demo", () => {
       "One real onboarding, minute by minute",
       "29–33 s",
       "11 min",
-      "What you do, and what Swift does",
+      "What you do (HR or IT)",
       "Three onboardings, as HR sees them",
       ">Open the demo</a>",
       "Tech stack",
-      "380 integration tests",
+      "384 integration tests",
       "See a hire go from offer letter to first-month plan.",
       'href="/admin/onboarding/signup"',
       "Swift, the Autonomous Onboarding Orchestrator.",
@@ -55,7 +55,7 @@ describe("(M10) public synthetic demo", () => {
       expect(html).toContain(s.title);
     }
     expect(html).toContain('href="/admin/onboarding/login"');
-    expect(html).toMatch(/<img[^>]*alt="Swift&#x27;s operator page for a synthetic hire/);
+    expect(html).toMatch(/<img[^>]*alt="Morgan Vale&#x27;s operator page after the run/);
     // The example opens on the approval: the visitor's first click is a decision.
     expect(html).toMatch(/aria-pressed="true"[^>]*>Full-time engineer/);
     expect(html).not.toMatch(/<form|<input|<script(?![^>]*src)/i);

@@ -166,12 +166,14 @@
 /* Evidence */
 .evidence {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 48px;
   align-items: start;
 }
 .shot {
   margin: 0;
+  position: sticky;
+  top: 24px;
 }
 .shot img {
   display: block;
@@ -238,6 +240,12 @@
 }
 .timeline li:last-child {
   border-bottom: 1px solid var(--border);
+}
+.state {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
 }
 .when {
   font-family: var(--mono);
@@ -398,5 +406,23 @@
   .stack > div {
     grid-template-columns: 1fr;
     gap: 4px;
+  }
+}
+
+/* "What you do": one compact list, two columns on wide screens */
+.yourPart {
+  display: block;
+  margin-top: 20px;
+  columns: 2;
+  column-gap: 48px;
+  max-width: 900px;
+}
+.yourPart li {
+  break-inside: avoid;
+  margin-bottom: 10px;
+}
+@media (max-width: 860px) {
+  .yourPart {
+    columns: 1;
   }
 }

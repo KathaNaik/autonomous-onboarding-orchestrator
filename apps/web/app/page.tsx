@@ -18,15 +18,6 @@ const YOU = [
   "Confirm tools that can't be set up automatically",
 ];
 
-const SWIFT = [
-  "Works out the access the role needs, from a fixed list of tools",
-  "Checks every tool against versioned access rules",
-  "Opens approval and fulfillment requests in ServiceNow",
-  "Sets up Okta and GitHub, and confirms each change with the provider",
-  "Writes a first-month plan from the access that was actually granted",
-  "Records every step, with who or what did it",
-];
-
 const TECH_STACK: { label: string; items: string[] }[] = [
   { label: "Frontend", items: ["Next.js 16", "React 19", "TypeScript"] },
   { label: "Backend", items: ["Node.js 24", "Fastify 5", "Zod 4 contracts"] },
@@ -40,7 +31,7 @@ const TECH_STACK: { label: string; items: string[] }[] = [
   },
   { label: "Integrations", items: ["ServiceNow", "Okta", "GitHub"] },
   { label: "Infrastructure", items: ["Vercel", "Upstash QStash", "Docker Compose"] },
-  { label: "Quality", items: ["844 unit tests", "380 integration tests", "OpenTelemetry"] },
+  { label: "Quality", items: ["855 unit tests", "384 integration tests", "OpenTelemetry"] },
   {
     label: "Security",
     items: ["Signed webhooks", "Idempotent provider writes", "Append-only audit"],
@@ -94,9 +85,7 @@ export default function HomePage() {
             <div className={styles.heroExample}>
               <OnboardingSimulator />
               <p className={styles.simCaption}>
-                A synthetic example you can click through. The approve-or-reject step is the one a
-                real approver does in ServiceNow; nothing is set up that the rules didn&apos;t
-                allow.
+                Click through it, or switch to the contractor to watch a rule refuse access.
               </p>
             </div>
           </div>
@@ -111,9 +100,7 @@ export default function HomePage() {
               It took me four weeks to finish onboarding at my current role.
             </blockquote>
             <p className={styles.body}>
-              Swift is my attempt to make that path fast: the requests, approvals and account setup
-              happen on their own, and people only step in for the decisions that need them. Every
-              step is recorded, so anyone can see what happened to a hire and why.
+              Swift is my attempt to get that down to minutes, with every step on the record.
             </p>
           </div>
         </section>
@@ -125,9 +112,8 @@ export default function HomePage() {
                 One real onboarding, minute by minute
               </h2>
               <p className={styles.body}>
-                An operator uploaded a signed offer letter for a synthetic engineer on the
-                production deployment, which talks to real Okta, ServiceNow and GitHub sandbox
-                accounts. Times are from the workflow&apos;s own records.
+                A synthetic engineer, onboarded on the production deployment against real Okta,
+                ServiceNow and GitHub sandbox accounts.
               </p>
               <ol className={styles.timeline}>
                 <li>
@@ -137,49 +123,45 @@ export default function HomePage() {
                 <li>
                   <span className={styles.when}>29–33 s</span>
                   <span>
-                    Okta account created (staged) and four tools ready with no person involved: the
-                    engineering group, Jira, Slack and AWS development.
+                    Okta account created (staged). The engineering group, Jira, Slack and AWS
+                    development are ready, with no person involved.
                   </span>
                 </li>
                 <li>
-                  <span className={styles.when}>waiting</span>
-                  <span>
-                    AWS production needs a person. Swift opened an approval in ServiceNow and waited
-                    for the approver.
-                  </span>
+                  <span className={styles.state}>waiting</span>
+                  <span>AWS production goes to an approver in ServiceNow.</span>
                 </li>
                 <li>
                   <span className={styles.when}>11 min</span>
                   <span>
-                    Approved, then set up by IT in ServiceNow. Swift read both tickets back before
-                    marking the tool ready.
+                    Approved, then set up by IT. Swift read both tickets back before marking it
+                    ready.
                   </span>
                 </li>
                 <li>
-                  <span className={styles.when}>stopped</span>
+                  <span className={styles.state}>stopped</span>
                   <span>
-                    GitHub: our only sandbox test account already belongs to an earlier hire, so
-                    Swift refused to link it rather than guess.
+                    GitHub: the only sandbox test account already belongs to another hire, so Swift
+                    asked the operator instead of guessing.
+                  </span>
+                </li>
+                <li>
+                  <span className={styles.state}>re-run</span>
+                  <span>
+                    Nothing changed: still one Okta account, one approval, one fulfillment request.
                   </span>
                 </li>
               </ol>
-              <p className={styles.body}>
-                Running the worker again afterwards changed nothing: still one Okta account, one
-                approval and one fulfillment request.
-              </p>
             </div>
             <figure className={styles.shot}>
               <Image
                 src="/console-workflow.png"
                 width={1200}
-                height={838}
-                alt="Swift's operator page for a synthetic hire: one task for the operator (record the GitHub username), AWS production waiting on an approver in ServiceNow, the GitHub team waiting on the organization, and four Okta tools ready 29 to 32 seconds after the onboarding started."
-                sizes="(max-width: 1280px) 100vw, 1216px"
+                height={627}
+                alt="Morgan Vale's operator page after the run: GitHub organization needs the operator (the account belongs to another hire), the GitHub team waits on it, AWS development, Jira, Okta engineering group and Slack were ready 29 to 33 seconds after the start, and AWS production 11 minutes after."
+                sizes="(max-width: 1080px) 100vw, 680px"
               />
-              <figcaption>
-                The operator&apos;s page for a synthetic hire: what needs you, who everyone else is
-                waiting on, and how long each ready tool took.
-              </figcaption>
+              <figcaption>Morgan&apos;s page after the run.</figcaption>
             </figure>
           </div>
         </section>
@@ -187,30 +169,13 @@ export default function HomePage() {
         <section className={cx(styles.section, styles.sectionAlt)} aria-labelledby="split">
           <div className={styles.container}>
             <h2 id="split" className={styles.sectionTitle}>
-              What you do, and what Swift does
+              What you do (HR or IT)
             </h2>
-            <div className={styles.split}>
-              <div>
-                <h3 className={styles.splitTitle}>You (HR or IT)</h3>
-                <ul className={styles.checklist}>
-                  {YOU.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h3 className={styles.splitTitle}>Swift</h3>
-                <ul className={styles.checklist}>
-                  {SWIFT.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <p className={styles.rule}>
-              The AI only suggests. Deciding who gets what is done by rules your team can read, and
-              every decision records the rule version it used.
-            </p>
+            <ul className={cx(styles.checklist, styles.yourPart)}>
+              {YOU.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
           </div>
         </section>
 
