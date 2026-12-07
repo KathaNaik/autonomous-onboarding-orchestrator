@@ -31,7 +31,7 @@ const TECH_STACK: { label: string; items: string[] }[] = [
   },
   { label: "Integrations", items: ["ServiceNow", "Okta", "GitHub"] },
   { label: "Infrastructure", items: ["Vercel", "Upstash QStash", "Docker Compose"] },
-  { label: "Quality", items: ["855 unit tests", "384 integration tests", "OpenTelemetry"] },
+  { label: "Quality", items: ["Vitest", "Prettier", "OpenTelemetry"] },
   {
     label: "Security",
     items: ["Signed webhooks", "Idempotent provider writes", "Append-only audit"],

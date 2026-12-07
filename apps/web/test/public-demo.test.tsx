@@ -42,7 +42,7 @@ describe("(M10) public synthetic demo", () => {
       "Three onboardings, as HR sees them",
       ">Open the demo</a>",
       "Tech stack",
-      "384 integration tests",
+      "Vitest · Prettier · OpenTelemetry",
       "See a hire go from offer letter to first-month plan.",
       'href="/admin/onboarding/signup"',
       "Swift, the Autonomous Onboarding Orchestrator.",
