@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { uiMono, uiSans } from "@/components/console/fonts";
@@ -40,6 +41,8 @@ export default function DemoLayout({ children }: { children: ReactNode }) {
           Swift. Demo data is bundled with the site; the real console uses sandbox accounts.
         </div>
       </footer>
+      {/* Vercel Web Analytics (cookieless page views), public pages only. */}
+      <Analytics />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import Image from "next/image";
 import Link from "next/link";
 import { uiMono, uiSans } from "@/components/console/fonts";
@@ -248,6 +249,8 @@ export default function HomePage() {
           </span>
         </div>
       </footer>
+      {/* Vercel Web Analytics (cookieless page views), public pages only. */}
+      <Analytics />
     </div>
   );
 }
